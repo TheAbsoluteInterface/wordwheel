@@ -57,6 +57,7 @@ export function draw(list, index, direction, settings, ms) {
       node = nodes[(at + 11) % 11];
     if (at < 0 || at >= list.length) {
       node.hidden = true;
+      node.classList.remove("current");
       continue;
     }
     node.hidden = false;

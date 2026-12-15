@@ -78,3 +78,21 @@ export async function remove(p, id) {
     localStorage.removeItem(userKey(p.id));
   }
 }
+
+// Store uploaded backgrounds under a separate key prefix, so that deleting a
+// profile clears its books and photos together, without changing the V1 schema.
+export const putPhoto = (p, id, file) =>
+  db.put("books", file, [p.id, `photo:${id}`]);
+export const removePhoto = (p, id) => db.delete("books", [p.id, `photo:${id}`]);
+export async function photos(p) {
+  const tx = db.transaction("books");
+  const results = [];
+  let c = await tx.store.openCursor(
+    IDBKeyRange.bound([p.id, "photo:"], [p.id, "photo;"], false, true),
+  );
+  while (c) {
+    results.push([c.key[1].slice(6), c.value]);
+    c = await c.continue();
+  }
+  return results;
+}

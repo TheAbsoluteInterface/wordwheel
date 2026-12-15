@@ -24,6 +24,8 @@ import {
 } from "lucide";
 import { parseEpub } from "./epub.js";
 import { draw } from "./wheel.js";
+import { drawFlow, stopFlow, rebuildTime } from "./spiral.js";
+import { apply, prepare, appearanceControls } from "./appearance.js";
 import * as store from "./storage.js";
 
 const icons = {
@@ -104,7 +106,36 @@ function split(text) {
   }
   return text.split(/\s+/u);
 }
+// Counts are computed once for whole-book mode. Only nearby chapters are
+// retained as token arrays, including words just across section boundaries.
+let lengths,
+  offsets,
+  neighbors = new Map(),
+  regrowUntil = 0;
+function bookRange() {
+  if (!lengths) {
+    lengths = book.chapters.map((ch, i) =>
+      i === chapter ? total : split(ch.text).length,
+    );
+    offsets = [0];
+    for (const n of lengths) offsets.push(offsets.at(-1) + n);
+  }
+  return { at: offsets[chapter] + index, count: offsets.at(-1) };
+}
+function wordAt(delta) {
+  let i = chapter,
+    n = index + delta;
+  if (n >= 0 && n < total) return words[n];
+  if (profile.scope !== "book") return;
+  while (n < 0 && i > 0) n += lengths[--i];
+  while (i < lengths.length && n >= lengths[i]) n -= lengths[i++];
+  if (n < 0 || i === lengths.length) return;
+  if (!neighbors.has(i)) neighbors.set(i, split(book.chapters[i].text));
+  return neighbors.get(i)[n];
+}
 function showBook(next, mark) {
+  lengths = null;
+  neighbors.clear();
   pause();
   book = next;
   profile.book = book.id;
@@ -133,7 +164,10 @@ async function loadBook(id) {
 async function switchProfile(p) {
   pause();
   profile = p;
-  store.activate(p);
+  await prepare(p, persistent);
+  if (p !== profile) return;
+  apply(p);
+  if (persistent) store.activate(p);
   $("profiles").title = `${p.name} · Local profiles`;
   $("profiles").replaceChildren(
     p.id === "guest"
@@ -143,19 +177,36 @@ async function switchProfile(p) {
   await loadBook(p.book);
   panel.close();
 }
-function setChapter(n, at = 0) {
+function setChapter(n, at = 0, direction = 0, rebuild = false) {
+  neighbors.clear();
   chapter = n;
   words = split(book.chapters[n].text);
   total = words.length;
   $("chapter").textContent = `Ch. ${chapter + 1} · ${book.chapters[n].name}`;
   $("seek").max = total - 1;
   index = Math.min(at, total - 1);
-  render();
+  render(direction, rebuild);
   savePosition();
 }
-function render(dir = 0) {
+function render(dir = 0, rebuild = false) {
   if (!book) return;
-  draw(words, index, dir, profile, duration());
+  if (profile.v2) {
+    const range =
+      profile.scope === "book" ? bookRange() : { at: index, count: total };
+    const grow = rebuild && profile.motion && range.count > 1;
+    if (grow && playing) regrowUntil = performance.now() + rebuildTime;
+    drawFlow({
+      ...range,
+      wordAt,
+      settings: profile,
+      ms: duration(),
+      direction: dir,
+      rebuild: grow,
+    });
+  } else {
+    stopFlow();
+    draw(words, index, dir, profile, duration());
+  }
   $("rate").textContent = profile.rate;
   const pct = total === 1 ? 100 : (index / (total - 1)) * 100;
   $("seek").value = index;
@@ -174,7 +225,12 @@ function render(dir = 0) {
 function move(n) {
   const to = index + n;
   if (to >= total && chapter + 1 < book.chapters.length)
-    setChapter(chapter + 1, to - total);
+    setChapter(
+      chapter + 1,
+      to - total,
+      profile.v2 && profile.scope === "book" ? 1 : 0,
+      profile.scope === "chapter",
+    );
   else if (to < 0 && chapter > 0) {
     const previous = split(book.chapters[chapter - 1].text);
     setChapter(chapter - 1, Math.max(0, previous.length + to));
@@ -198,6 +254,7 @@ function duration() {
   );
 }
 function pause() {
+  regrowUntil = 0;
   if (!playing) return;
   clearTimeout(timer);
   playing = false;
@@ -210,21 +267,24 @@ const end = () => chapter === book.chapters.length - 1 && index === total - 1;
 function schedule() {
   if (!playing) return;
   clearTimeout(timer);
-  timer = setTimeout(() => {
-    if (end()) {
-      pause();
-      notice("You’ve reached the end of the book.");
-      return;
-    }
-    move(1);
-    schedule();
-  }, duration());
+  timer = setTimeout(
+    () => {
+      if (end()) {
+        pause();
+        notice("You’ve reached the end of the book.");
+        return;
+      }
+      move(1);
+      schedule();
+    },
+    duration() + Math.max(0, regrowUntil - performance.now()),
+  );
 }
 function toggle() {
   if (!book || busy) return;
   if (playing) return pause();
-  if (end()) setChapter(0);
   playing = true;
+  if (end()) setChapter(0, 0, 0, true);
   $("play").replaceChildren(icon("Pause"));
   $("play").classList.add("playing");
   $("play").ariaLabel = "Pause";
@@ -288,15 +348,18 @@ $("stage").onwheel = (e) => {
 $("stage").onpointerdown = (e) => {
   if (e.button !== 0) return;
   $("stage").setPointerCapture(e.pointerId);
-  drag = { y: e.clientY, moved: false };
+  drag = { y: e.clientY, x: e.clientX, moved: false };
 };
 $("stage").onpointermove = (e) => {
   if (!drag) return;
-  const diff = drag.y - e.clientY,
+  const horizontal =
+    profile.v2 && Math.abs(drag.x - e.clientX) > Math.abs(drag.y - e.clientY);
+  const diff = horizontal ? drag.x - e.clientX : drag.y - e.clientY,
     n = Math.trunc(diff / 36);
   if (n) {
     step(n);
-    drag.y -= n * 36;
+    if (horizontal) drag.x -= n * 36;
+    else drag.y -= n * 36;
     drag.moved = true;
   }
 };
@@ -306,6 +369,7 @@ $("stage").onpointerup = (e) => {
   const tap = !drag.moved && Math.abs(drag.y - e.clientY) < 10;
   drag = null;
   if (!tap) return;
+  if (profile.v2) return toggle();
   for (const word of document.querySelectorAll(".word:not([hidden])")) {
     const rect = word.getBoundingClientRect();
     if (
@@ -390,7 +454,15 @@ $("shortcuts").onclick = () => {
     content.append(row);
   }
 };
-function preferences(focusSpeed) {
+$("version").onclick = () => {
+  if (!book || busy) return;
+  pause();
+  profile.v2 = !profile.v2;
+  apply(profile);
+  savePreferences();
+  render(0, profile.v2);
+};
+function preferences(focusSpeed, spiral = profile.v2 && !focusSpeed) {
   modal("Reading settings");
   const setting = (label, key, opts) => {
     const row = el("label", label, "row"),
@@ -425,6 +497,30 @@ function preferences(focusSpeed) {
     content.append(row);
     return input;
   };
+  if (profile.v2) {
+    const tabs = el("div", null, "settingsTabs");
+    tabs.append(
+      btn("Spiral", () => preferences(false, true), spiral ? "chosen" : ""),
+      btn("Reading", () => preferences(false, false), spiral ? "" : "chosen"),
+    );
+    content.append(tabs);
+  }
+  if (spiral) {
+    setting("Spiral covers", "scope", [
+      ["Chapter", "chapter"],
+      ["Entire book", "book"],
+    ]);
+    setting("Word exit", "exit", [
+      ["Fade away", "fade"],
+      ["Off screen", "slide"],
+    ]);
+    appearanceControls(content, profile, () => {
+      savePreferences();
+      render();
+    });
+    content.append(btn("Done", () => panel.close(), "primary"));
+    return;
+  }
   const rate = setting("Words per minute", "rate", "rate");
   setting("Reading font", "font", [
     ["Serif", "Serif"],
@@ -435,7 +531,7 @@ function preferences(focusSpeed) {
     ["Medium", 1],
     ["Large", 1.16],
   ]);
-  setting("Wheel animation", "motion");
+  setting(profile.v2 ? "Spiral animation" : "Wheel animation", "motion");
   setting("Slow for punctuation", "pauses");
   content.append(btn("Done", () => panel.close(), "primary"));
   if (focusSpeed) {
@@ -674,9 +770,14 @@ async function init() {
   } catch {
     storageError();
     profile = store.makeProfile("Guest", "guest");
+    await prepare(profile, false);
+    apply(profile);
     showBook(alice);
   }
-  await document.fonts.ready;
+  await Promise.all([
+    document.fonts.load('450 100px "Source Serif"'),
+    document.fonts.ready,
+  ]);
   render();
 }
 init().catch(() =>
