@@ -14,7 +14,7 @@ In V2, open **Settings → Spiral**:
 - **Word exit:** fade away or travel off screen.
 - **Background:** choose a palette, the original V1 night scene, or custom colors for the background, words and spiral. **Add image** saves a picture to the current local profile (PNG, JPEG, WebP, AVIF or GIF, up to 20 MB each). Select a thumbnail to switch pictures, adjust the dimmer, or use × to delete it.
 
-**Settings → Reading** controls speed, font, size, animation and punctuation timing. Turning off animation skips the rebuilding delay. Versions share the same library and position. The version, colors, uploaded pictures and other settings are saved per profile.
+**Settings → Reading** controls speed, font, size, animation and punctuation timing. In either version use **Center word size** (40–200%) to scale just the focus word, and **Red focus dot** to add a fixed alignment point. Longer words automatically fit the space. Turning off animation skips the rebuilding delay. Versions share the same library and position. The version, colors, uploaded pictures and other settings are saved per profile.
 
 ## Storage and privacy
 

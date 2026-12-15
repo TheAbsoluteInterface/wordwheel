@@ -82,6 +82,53 @@ try {
   console.log(
     "Center swaps instantly in both directions, without movement, scaling or fading.",
   );
+  // The dot stays fixed over the center during resizes and word changes.
+  await click("#settings");
+  await p.getByRole("button", { name: "Reading", exact: true }).click();
+  const slider = p.locator("#centerSize");
+  const dot = p.locator("#focusDot");
+  assert.equal(await slider.inputValue(), "100");
+  assert(!(await dot.isVisible()));
+  await p.getByLabel("Red focus dot").check();
+  const inkWidth = () =>
+    p.locator("#flow").evaluate((canvas) => {
+      const c = canvas.getContext("2d"),
+        w = canvas.width,
+        h = canvas.height;
+      const row = c.getImageData(0, Math.floor(h / 2), w, 1).data;
+      let width = 0;
+      for (let x = Math.floor(w * 0.32); x < w * 0.68; x++)
+        if (row[4 * x + 3] > 220) width++;
+      return width;
+    });
+  await slider.fill("40");
+  const small = await inkWidth();
+  await slider.fill("200");
+  assert((await inkWidth()) > small * 2);
+  await done();
+  await p.reload();
+  await p.waitForSelector("#flow");
+  assert(await dot.isVisible());
+  for (const [width, height, y] of [
+    [390, 844, 0.55],
+    [1440, 900, 0.5],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(100);
+    const r = await dot.boundingBox(),
+      c = await p.locator("#flow").boundingBox();
+    assert(Math.abs(r.x + r.width / 2 - width / 2) < 1);
+    assert(Math.abs(r.y + r.height / 2 - c.y - c.height * y) < 1);
+  }
+  await click("#settings");
+  await p.getByRole("button", { name: "Reading", exact: true }).click();
+  assert.equal(await slider.inputValue(), "200");
+  await slider.fill("100");
+  await p.getByLabel("Red focus dot").uncheck();
+  await done();
+  console.log(
+    "Center size and fixed focus dot work and persist across reloads.",
+  );
   await seek(0);
   assert.equal((await flow()).turns, 4);
   await seek(1962);

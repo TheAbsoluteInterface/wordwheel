@@ -74,9 +74,13 @@ export function draw(list, index, direction, settings, ms) {
     const prev = offset + direction,
       animating = animate && Math.abs(prev) <= 5;
     const style = (i) => {
-      const y = (varied(positions, i) * height) / 600;
+      const multiplier = settings.centerSize / 100;
+      // Open the wheel slightly around enlarged words, tapering toward the rim.
+      const space =
+        (Math.max(0, multiplier - 1) * width * 0.055 * (5 - Math.abs(i))) / 4;
+      const y = (varied(positions, i) * height) / 600 + Math.sign(i) * space;
       const scale = Math.min(
-        scales[Math.abs(i)] * span * settings.size,
+        scales[Math.abs(i)] * span * settings.size * (i === 0 ? multiplier : 1),
         (width * (0.71 - 0.025 * Math.abs(i))) / Math.max(widths[key], 1),
       );
       return {

@@ -190,6 +190,7 @@ function setChapter(n, at = 0, direction = 0, rebuild = false) {
 }
 function render(dir = 0, rebuild = false) {
   if (!book) return;
+  $("focusDot").hidden = !profile.focusDot;
   if (profile.v2) {
     const range =
       profile.scope === "book" ? bookRange() : { at: index, count: total };
@@ -531,6 +532,36 @@ function preferences(focusSpeed, spiral = profile.v2 && !focusSpeed) {
     ["Medium", 1],
     ["Large", 1.16],
   ]);
+  const focusRow = el("label", "Center word size", "row focusSize");
+  const slider = el("input"),
+    percent = el("span");
+  Object.assign(slider, {
+    type: "range",
+    min: 40,
+    max: 200,
+    step: 5,
+    value: profile.centerSize,
+    id: "centerSize",
+    ariaLabel: "Center word size",
+  });
+  function showPercent() {
+    percent.textContent = `${slider.value}%`;
+    slider.setAttribute("aria-valuetext", percent.textContent);
+    slider.style.setProperty(
+      "--pos",
+      `${(100 * (slider.value - slider.min)) / (slider.max - slider.min)}%`,
+    );
+  }
+  slider.oninput = () => {
+    profile.centerSize = Number(slider.value);
+    showPercent();
+    savePreferences();
+    render();
+  };
+  showPercent();
+  focusRow.append(slider, percent);
+  content.append(focusRow);
+  setting("Red focus dot", "focusDot");
   setting(profile.v2 ? "Spiral animation" : "Wheel animation", "motion");
   setting("Slow for punctuation", "pauses");
   content.append(btn("Done", () => panel.close(), "primary"));

@@ -10,20 +10,41 @@ const turnCount = 4;
 export const rebuildTime = 1700;
 let frame, previous;
 
-function geometry(w, h) {
+function geometry(w, h, zoom) {
   const portrait = w < 760 && h > w * 0.82;
   const cx = w / 2,
     cy = h * (portrait ? 0.55 : 0.5);
+  // Reserve extra room for the focus without magnifying its neighbors. The
+  // layout depends only on the slider, never on the length of the current word.
+  const extra = Math.max(0, zoom - 1);
+  const shift = portrait ? 0 : w * 0.055 * extra;
   const r = portrait
-    ? Math.min(w * 0.245, h * 0.203)
-    : Math.min(w * 0.129, h * 0.39);
-  const ox = portrait ? w * 0.69 : w * 0.85,
-    oy = portrait ? cy - h * 0.291 : cy;
-  const fw = w * (portrait ? 0.308 : 0.145),
+    ? Math.min(w * 0.245, h * 0.203 - h * 0.055 * extra)
+    : Math.min(w * 0.129 - shift, h * 0.39);
+  const ox = portrait ? w * 0.69 : w * 0.85 + shift,
+    oy = portrait ? cy - h * (0.291 + 0.035 * extra) : cy;
+  const fw = w * (portrait ? 0.308 + 0.1 * extra : 0.145) + shift * 2,
     fh = Math.min(h * 0.23, w * (portrait ? 0.106 : 0.062));
   const head = portrait ? Math.PI * 0.5 : Math.PI + 0.06;
-  const size = Math.min(fh * 1.23, 138);
-  return { w, h, cx, cy, fw, fh, ox, oy, r, head, portrait, size };
+  const size = Math.min(fh * 1.23, 138) * zoom;
+  const frameHeight = Math.min(fh * (1 + extra), h * (portrait ? 0.16 : 0.38));
+  return {
+    w,
+    h,
+    cx,
+    cy,
+    fw,
+    fh,
+    ox,
+    oy,
+    r,
+    head,
+    portrait,
+    size,
+    shift,
+    extra,
+    frameHeight,
+  };
 }
 
 // The last turn straightens into a ring, then unwinds to nothing.
@@ -90,13 +111,13 @@ function guide(g, path, start) {
       cx - fw * 0.68,
       cy,
       cx - fw * 0.81,
-      cy + dir * fh,
+      cy + dir * g.frameHeight,
       cx,
-      cy + dir * fh,
+      cy + dir * g.frameHeight,
     );
     ctx.bezierCurveTo(
       cx + fw * 0.81,
-      cy + dir * fh,
+      cy + dir * g.frameHeight,
       cx + fw * 0.68,
       cy,
       cx + fw,
@@ -177,11 +198,26 @@ function layout(state, g, path) {
       d,
     });
   }
-  add(0, cx, cy, g.size * settings.size, fw * 1.47, 1);
+  add(
+    0,
+    cx,
+    cy,
+    Math.min(g.size * settings.size, g.frameHeight * 1.44),
+    fw * 1.47,
+    1,
+  );
   // The next word has its own horizontal landing spot at the spiral mouth.
   const nextSize = portrait ? fh * 0.61 : fh * 0.4;
-  if (portrait) add(1, w * 0.84, cy - h * 0.047, nextSize, w * 0.24, 0.9);
-  else add(1, w * 0.683, cy, nextSize, w * 0.062, 0.9);
+  if (portrait)
+    add(
+      1,
+      w * 0.84,
+      cy - h * (0.047 + 0.083 * g.extra),
+      nextSize,
+      w * 0.24,
+      0.9,
+    );
+  else add(1, w * 0.683 + g.shift * 2, cy, nextSize, w * 0.062, 0.9);
   let d = r * 0.15;
   for (let k = 2; k < 125; k++) {
     const text = wordAt(k);
@@ -219,7 +255,7 @@ function layout(state, g, path) {
     distance += size * 0.91 + width / 2;
     const t = distance / span;
     const x = portrait ? w * 0.173 - w * 0.21 * t : cx - fw - distance;
-    const y = portrait ? cy + h * (0.03 + 0.213 * t) : cy;
+    const y = portrait ? cy + h * (0.03 + 0.07 * g.extra + 0.213 * t) : cy;
     const alpha = fade ? 0.9 * (1 - clamp(t)) ** 1.35 : 0.84;
     add(-k, x, y, size, width, alpha);
     if (t > 1.2) break;
@@ -299,7 +335,10 @@ export function drawFlow({
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
   }
-  const g = geometry(w, h);
+  const g = geometry(w, h, settings.centerSize / 100);
+  document
+    .getElementById("focusDot")
+    .style.setProperty("--focus-y", `${g.cy}px`);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.font =
     settings.font === "Serif"

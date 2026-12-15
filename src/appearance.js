@@ -10,6 +10,8 @@ const defaults = {
   ink: "#ffffff",
   thread: "#ffffff",
   shade: 45,
+  centerSize: 100,
+  focusDot: false,
 };
 const themes = [
   ["Black", "#000000", "#ffffff", "#ffffff"],
