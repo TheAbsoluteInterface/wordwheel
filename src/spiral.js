@@ -318,6 +318,14 @@ export function drawFlow({
     previous.at + direction === at &&
     previous.count === count;
   const oldSlots = animate ? previous.slots : slots;
+  if (animate) {
+    // Both words touching the focus jump to their final slots on frame one.
+    // Only the surrounding spiral and trail interpolate, in either direction.
+    for (const id of [previous.at, at]) {
+      if (slots.has(id)) oldSlots.set(id, slots.get(id));
+      else oldSlots.delete(id);
+    }
+  }
   const prevProgress = animate ? previous.progress : progress;
   const growing = rebuild && settings.motion && count > 1;
   const time = growing ? rebuildTime : animate ? Math.min(245, ms * 0.45) : 0;

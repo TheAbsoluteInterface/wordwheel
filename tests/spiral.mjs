@@ -10,13 +10,11 @@ const click = (sel) => p.click(sel),
   text = (sel) => p.textContent(sel),
   value = (sel) => p.inputValue(sel);
 const flow = async () =>
-  p
-    .locator("#flow")
-    .evaluate((c) => ({
-      turns: +c.dataset.turns,
-      reveal: +c.dataset.reveal,
-      label: c.ariaLabel,
-    }));
+  p.locator("#flow").evaluate((c) => ({
+    turns: +c.dataset.turns,
+    reveal: +c.dataset.reveal,
+    label: c.ariaLabel,
+  }));
 const seek = async (n) =>
   p.locator("#seek").evaluate((el, n) => {
     el.value = n === -1 ? el.max : n;
@@ -40,6 +38,49 @@ try {
   assert.equal(
     await p.evaluate(() => getComputedStyle(document.body).backgroundColor),
     "rgb(0, 0, 0)",
+  );
+  // Check every painted frame, including the synchronous first frame.
+  await seek(902);
+  const focusFrames = await p.evaluate(async () => {
+    const canvas = document.querySelector("#flow");
+    const ctx = canvas.getContext("2d");
+    const original = ctx.fillText;
+    const seen = [];
+    ctx.fillText = function (word, ...args) {
+      const { e, f, a } = this.getTransform();
+      if (Math.abs(e / canvas.width - 0.5) < 0.14) {
+        seen.push([
+          word,
+          e / canvas.width,
+          f / canvas.height,
+          a,
+          this.globalAlpha,
+        ]);
+      }
+      return original.call(this, word, ...args);
+    };
+    const results = [];
+    for (const step of [1, -1]) {
+      document.querySelector(`[data-step="${step}"]`).click();
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      results.push(seen.splice(0));
+    }
+    ctx.fillText = original;
+    return results;
+  });
+  for (const [i, frames] of focusFrames.entries()) {
+    assert(frames.length > 1);
+    for (const frame of frames)
+      assert.deepEqual(frame, [
+        i === 0 ? "that" : "dream",
+        0.5,
+        0.5,
+        frames[0][3],
+        1,
+      ]);
+  }
+  console.log(
+    "Center swaps instantly in both directions, without movement, scaling or fading.",
   );
   await seek(0);
   assert.equal((await flow()).turns, 4);
