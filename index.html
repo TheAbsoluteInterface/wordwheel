@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#090e1f" />
+    <meta
+      name="description"
+      content="Read EPUBs one word at a time on an animated word wheel. Keep your books and your place in this browser."
+    />
+    <title>Wordwheel — EPUB Reader</title>
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div class="sky" aria-hidden="true">
+      <div class="moon">
+        <svg viewBox="0 0 60 60">
+          <path d="M42 4 A27 27 0 1 0 56 42 A24 24 0 0 1 42 4" />
+        </svg>
+      </div>
+    </div>
+    <header>
+      <div class="brand"><img src="./mark.svg" alt="" />Wordwheel</div>
+      <span class="divider"></span>
+      <button id="library" title="Library" aria-label="Library">
+        <i data-icon="LibraryBig"></i><span>Library</span>
+      </button>
+      <div class="actions">
+        <button
+          id="shortcuts"
+          class="icon"
+          title="Keyboard shortcuts (?)"
+          aria-label="Keyboard shortcuts"
+        >
+          <i data-icon="Keyboard"></i>
+        </button>
+        <button
+          id="settings"
+          class="icon"
+          title="Reading settings"
+          aria-label="Reading settings"
+        >
+          <i data-icon="Settings"></i>
+        </button>
+        <button
+          id="profiles"
+          class="icon"
+          title="Local profiles"
+          aria-label="Local profiles"
+        >
+          <i data-icon="CircleUserRound"></i>
+        </button>
+        <button id="open" class="primary">
+          <i data-icon="FolderOpen"></i>Open EPUB
+        </button>
+      </div>
+    </header>
+    <main id="stage" aria-label="Word wheel">
+      <div id="wheel">
+        <svg
+          preserveAspectRatio="none"
+          id="dial"
+          viewBox="-400 -300 800 600"
+          aria-hidden="true"
+        ></svg>
+        <div id="words" dir="auto"></div>
+      </div>
+    </main>
+    <footer>
+      <div class="dock">
+        <button id="chapters" title="Chapters" aria-label="Chapters">
+          <img id="cover" alt="" hidden /><span id="coverFallback"
+            ><i data-icon="BookOpen"></i
+          ></span>
+          <span class="details"
+            ><strong id="title">Wordwheel</strong
+            ><span class="chapterLine"
+              ><span id="chapter"></span><i data-icon="ChevronDown"></i></span
+          ></span>
+        </button>
+        <div class="transport">
+          <button
+            class="icon ten"
+            data-step="-10"
+            aria-label="Back 10 words"
+            title="Back 10 words"
+          >
+            <i data-icon="RotateCcw"></i><span>10</span>
+          </button>
+          <button
+            class="icon step"
+            data-step="-1"
+            aria-label="Previous word"
+            title="Previous word (←)"
+          >
+            <i data-icon="SkipBack"></i>
+          </button>
+          <button id="play" aria-label="Play" title="Play (Space)">
+            <i data-icon="Play"></i>
+          </button>
+          <button
+            class="icon step"
+            data-step="1"
+            aria-label="Next word"
+            title="Next word (→)"
+          >
+            <i data-icon="SkipForward"></i>
+          </button>
+          <button
+            class="icon ten"
+            data-step="10"
+            aria-label="Forward 10 words"
+            title="Forward 10 words"
+          >
+            <i data-icon="RotateCw"></i><span>10</span>
+          </button>
+        </div>
+        <div class="extras">
+          <div class="speed">
+            <button
+              class="icon"
+              id="slower"
+              title="Slower (↓)"
+              aria-label="Slower"
+            >
+              <i data-icon="Minus"></i>
+            </button>
+            <button id="speed" title="Set reading speed">
+              <b id="rate">300</b> WPM
+            </button>
+            <button
+              class="icon"
+              id="faster"
+              title="Faster (↑)"
+              aria-label="Faster"
+            >
+              <i data-icon="Plus"></i>
+            </button>
+          </div>
+          <button
+            class="icon"
+            id="fullscreen"
+            aria-label="Fullscreen"
+            title="Fullscreen (F)"
+          >
+            <i data-icon="Maximize"></i>
+          </button>
+        </div>
+        <div class="progress">
+          <span id="percent">0%</span
+          ><input
+            type="range"
+            id="seek"
+            value="0"
+            min="0"
+            max="100"
+            aria-label="Chapter progress"
+          /><span id="remaining"></span>
+        </div>
+      </div>
+    </footer>
+    <input type="file" id="file" accept=".epub,application/epub+zip" hidden />
+    <dialog id="panel" aria-labelledby="heading">
+      <div class="modalTop">
+        <h2 id="heading"></h2>
+        <button class="icon" id="close" aria-label="Close">
+          <i data-icon="X"></i>
+        </button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <div role="status" id="notice" hidden></div>
+    <div id="drop" hidden>Drop an EPUB to read</div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
