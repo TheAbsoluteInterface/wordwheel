@@ -2,7 +2,6 @@ import * as store from "./storage.js";
 const $ = (id) => document.getElementById(id);
 const urls = new Map();
 const defaults = {
-  v2: false,
   scope: "chapter",
   exit: "fade",
   backdrop: "color",
@@ -21,6 +20,9 @@ const themes = [
 ];
 let owner;
 export async function prepare(p, persistent) {
+  // Keep the selected view for profiles created before the dropdown.
+  p.version ??= p.v2 ? 2 : 1;
+  delete p.v2;
   for (const [key, value] of Object.entries(defaults)) p[key] ??= value;
   owner = p;
   for (const url of urls.values()) URL.revokeObjectURL(url);
@@ -39,31 +41,37 @@ function brightness(hex) {
   return 0.299 * r + 0.587 * g + 0.114 * b;
 }
 export function apply(p) {
-  const { v2, backdrop } = p;
+  const { version, backdrop } = p;
+  const custom = version !== 1;
   const photo = urls.get(backdrop);
   const dusk = backdrop === "dusk";
   const body = document.body;
-  body.classList.toggle("v2", v2);
+  body.classList.toggle("customReader", custom);
+  body.classList.toggle("singleMode", version === 3);
   body.classList.toggle(
     "pale",
-    v2 && !photo && !dusk && brightness(p.paper) > 160,
+    custom && !photo && !dusk && brightness(p.paper) > 160,
   );
-  body.classList.toggle("pictured", v2 && !!photo);
+  body.classList.toggle("pictured", custom && !!photo);
   body.style.setProperty("--paper", p.paper);
   body.style.setProperty("--shade", p.shade / 100);
-  $("scene").hidden = v2 && !dusk;
-  $("photo").hidden = !v2 || !photo;
+  $("scene").hidden = custom && !dusk;
+  $("photo").hidden = !custom || !photo;
   $("photo").style.backgroundImage = photo ? `url('${photo}')` : "none";
-  $("wheel").hidden = v2;
-  $("flow").hidden = !v2;
-  $("stage").ariaLabel = v2 ? "Word spiral" : "Word wheel";
-  $("version").title = v2
-    ? "Return to V1 · Word wheel"
-    : "Try V2 · Word spiral";
-  $("version").querySelector("span").textContent = v2 ? "V1" : "V2";
-  $("settings").title = v2 ? "Spiral and reading settings" : "Reading settings";
+  $("wheel").hidden = version !== 1;
+  $("flow").hidden = version !== 2;
+  $("singleWord").hidden = version !== 3;
+  $("stage").ariaLabel = [
+    "Word wheel",
+    "Word spiral",
+    "Single word. Tap or press Space to play or pause.",
+  ][version - 1];
+  $("version").value = version;
+  $("versionLabel").textContent = `V${version}`;
+  $("settings").title =
+    version === 2 ? "Spiral and reading settings" : "Reading settings";
   document.querySelector("meta[name=theme-color]").content =
-    v2 && !dusk && !photo ? p.paper : "#090e1f";
+    custom && !dusk && !photo ? p.paper : "#090e1f";
 }
 function element(tag, text, cls) {
   const n = document.createElement(tag);
@@ -123,6 +131,7 @@ export function appearanceControls(parent, p, save) {
       ["ink", "Words"],
       ["thread", "Spiral"],
     ]) {
+      if (key === "thread" && p.version === 3) continue;
       const label = element("label", name),
         input = element("input");
       input.type = "color";

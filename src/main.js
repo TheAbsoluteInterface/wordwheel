@@ -188,10 +188,29 @@ function setChapter(n, at = 0, direction = 0, rebuild = false) {
   render(direction, rebuild);
   savePosition();
 }
+function drawSingle() {
+  const word = $("singleWord");
+  word.textContent = words[index];
+  word.style.fontFamily =
+    profile.font === "Serif"
+      ? '"Source Serif", Georgia, serif'
+      : '"DM Sans", sans-serif';
+  word.style.color = profile.ink;
+  word.style.fontSize = `${(Math.min(138, innerWidth * 0.115, innerHeight * 0.16) * profile.size * profile.centerSize) / 100}px`;
+  // Fit long words to one line with no transition between sizes or positions.
+  const scale = Math.min(
+    1,
+    ($("stage").clientWidth * 0.9) / Math.max(1, word.offsetWidth),
+  );
+  word.style.transform = `translate(-50%, -50%) scale(${scale})`;
+}
 function render(dir = 0, rebuild = false) {
   if (!book) return;
   $("focusDot").hidden = !profile.focusDot;
-  if (profile.v2) {
+  if (profile.version === 3) {
+    stopFlow();
+    drawSingle();
+  } else if (profile.version === 2) {
     const range =
       profile.scope === "book" ? bookRange() : { at: index, count: total };
     const grow = rebuild && profile.motion && range.count > 1;
@@ -229,7 +248,7 @@ function move(n) {
     setChapter(
       chapter + 1,
       to - total,
-      profile.v2 && profile.scope === "book" ? 1 : 0,
+      profile.version === 2 && profile.scope === "book" ? 1 : 0,
       profile.scope === "chapter",
     );
   else if (to < 0 && chapter > 0) {
@@ -259,6 +278,7 @@ function pause() {
   if (!playing) return;
   clearTimeout(timer);
   playing = false;
+  document.body.classList.remove("reading");
   $("play").replaceChildren(icon("Play"));
   $("play").classList.remove("playing");
   $("play").ariaLabel = "Play";
@@ -285,6 +305,7 @@ function toggle() {
   if (!book || busy) return;
   if (playing) return pause();
   playing = true;
+  document.body.classList.add("reading");
   if (end()) setChapter(0, 0, 0, true);
   $("play").replaceChildren(icon("Pause"));
   $("play").classList.add("playing");
@@ -354,7 +375,8 @@ $("stage").onpointerdown = (e) => {
 $("stage").onpointermove = (e) => {
   if (!drag) return;
   const horizontal =
-    profile.v2 && Math.abs(drag.x - e.clientX) > Math.abs(drag.y - e.clientY);
+    profile.version !== 1 &&
+    Math.abs(drag.x - e.clientX) > Math.abs(drag.y - e.clientY);
   const diff = horizontal ? drag.x - e.clientX : drag.y - e.clientY,
     n = Math.trunc(diff / 36);
   if (n) {
@@ -370,7 +392,7 @@ $("stage").onpointerup = (e) => {
   const tap = !drag.moved && Math.abs(drag.y - e.clientY) < 10;
   drag = null;
   if (!tap) return;
-  if (profile.v2) return toggle();
+  if (profile.version !== 1) return toggle();
   for (const word of document.querySelectorAll(".word:not([hidden])")) {
     const rect = word.getBoundingClientRect();
     if (
@@ -455,17 +477,22 @@ $("shortcuts").onclick = () => {
     content.append(row);
   }
 };
-$("version").onclick = () => {
+$("version").onchange = (e) => {
   if (!book || busy) return;
   pause();
-  profile.v2 = !profile.v2;
+  profile.version = Number(e.target.value);
+  e.target.blur();
   apply(profile);
   savePreferences();
-  render(0, profile.v2);
+  render(0, profile.version === 2);
 };
-function preferences(focusSpeed, spiral = profile.v2 && !focusSpeed) {
+function preferences(focusSpeed) {
   modal("Reading settings");
-  const setting = (label, key, opts) => {
+  const grid = el("div", null, "preferences");
+  const reading = el("section");
+  grid.append(reading);
+  content.append(grid);
+  const setting = (label, key, opts, parent = reading) => {
     const row = el("label", label, "row"),
       input = el(Array.isArray(opts) ? "select" : "input");
     if (opts === "rate") {
@@ -495,33 +522,9 @@ function preferences(focusSpeed, spiral = profile.v2 && !focusSpeed) {
         render();
       };
     row.append(input);
-    content.append(row);
+    parent.append(row);
     return input;
   };
-  if (profile.v2) {
-    const tabs = el("div", null, "settingsTabs");
-    tabs.append(
-      btn("Spiral", () => preferences(false, true), spiral ? "chosen" : ""),
-      btn("Reading", () => preferences(false, false), spiral ? "" : "chosen"),
-    );
-    content.append(tabs);
-  }
-  if (spiral) {
-    setting("Spiral covers", "scope", [
-      ["Chapter", "chapter"],
-      ["Entire book", "book"],
-    ]);
-    setting("Word exit", "exit", [
-      ["Fade away", "fade"],
-      ["Off screen", "slide"],
-    ]);
-    appearanceControls(content, profile, () => {
-      savePreferences();
-      render();
-    });
-    content.append(btn("Done", () => panel.close(), "primary"));
-    return;
-  }
   const rate = setting("Words per minute", "rate", "rate");
   setting("Reading font", "font", [
     ["Serif", "Serif"],
@@ -560,10 +563,42 @@ function preferences(focusSpeed, spiral = profile.v2 && !focusSpeed) {
   };
   showPercent();
   focusRow.append(slider, percent);
-  content.append(focusRow);
+  reading.append(focusRow);
   setting("Red focus dot", "focusDot");
-  setting(profile.v2 ? "Spiral animation" : "Wheel animation", "motion");
+  if (profile.version !== 3)
+    setting(
+      profile.version === 2 ? "Spiral animation" : "Wheel animation",
+      "motion",
+    );
   setting("Slow for punctuation", "pauses");
+  if (profile.version !== 1) {
+    const visuals = el("section");
+    grid.append(visuals);
+    if (profile.version === 2) {
+      setting(
+        "Spiral covers",
+        "scope",
+        [
+          ["Chapter", "chapter"],
+          ["Entire book", "book"],
+        ],
+        visuals,
+      );
+      setting(
+        "Word exit",
+        "exit",
+        [
+          ["Fade away", "fade"],
+          ["Off screen", "slide"],
+        ],
+        visuals,
+      );
+    }
+    appearanceControls(visuals, profile, () => {
+      savePreferences();
+      render();
+    });
+  }
   content.append(btn("Done", () => panel.close(), "primary"));
   if (focusSpeed) {
     rate.focus();
@@ -765,7 +800,9 @@ window.ondrop = (e) => {
 };
 window.onkeydown = (e) => {
   if (panel.open || busy || !book || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target === $("version")) return;
   const key = e.key.toLowerCase();
+  if (key === "escape" && profile.version === 3) return pause();
   if (
     key === " " &&
     e.target.matches("button:focus-visible") &&

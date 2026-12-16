@@ -13,8 +13,8 @@
     />
     <title>Wordwheel — EPUB Reader</title>
     <link rel="icon" href="./mark.svg" />
-    <script type="module" crossorigin src="./assets/index-BfP20pgn.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CDCcU75a.css">
+    <script type="module" crossorigin src="./assets/index-sJ3gM1UT.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-8SsjNUk5.css">
   </head>
   <body>
     <div id="photo" aria-hidden="true" hidden></div>
@@ -59,18 +59,15 @@
         <button id="open" class="primary">
           <i data-icon="FolderOpen"></i>Open EPUB
         </button>
-        <button id="version" title="Try V2 · Word spiral">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-linecap="round"
-          >
-            <path
-              d="M2 13c0-6 4-11 10-11a10 10 0 0 1 10 10 9 9 0 0 1-9 9 8 8 0 0 1-8-8 7 7 0 0 1 7-7 6 6 0 0 1 6 6 5 5 0 0 1-5 5 4 4 0 0 1-4-4 3 3 0 0 1 3-3 2 2 0 0 1 2 2q0 1-1 1"
-            /></svg
-          ><span>V2</span>
-        </button>
+        <div class="versionPicker">
+          <span id="versionLabel" aria-hidden="true">V1</span
+          ><i data-icon="ChevronDown"></i>
+          <select id="version" aria-label="Reader version">
+            <option value="1">V1 · Word wheel</option>
+            <option value="2">V2 · Word spiral</option>
+            <option value="3">V3 · Single word</option>
+          </select>
+        </div>
       </div>
     </header>
     <main id="stage" aria-label="Word wheel">
@@ -84,6 +81,7 @@
         ></svg>
         <div id="words" dir="auto"></div>
       </div>
+      <span id="singleWord" dir="auto" hidden></span>
       <span id="focusDot" aria-hidden="true" hidden></span>
     </main>
     <footer>

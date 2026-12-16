@@ -1,12 +1,13 @@
 {
   "name": "wordwheel",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "A word-at-a-time EPUB reader with a kinetic word wheel",
   "scripts": {
     "dev": "vite",
     "build": "vite build --base=./ --outDir docs",
     "preview": "vite preview --outDir docs",
-    "test:spiral": "node tests/spiral.mjs"
+    "test:spiral": "node tests/spiral.mjs",
+    "test:single": "node tests/single.mjs"
   },
   "keywords": [],
   "type": "module",

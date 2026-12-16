@@ -21,7 +21,7 @@ const seek = async (n) =>
     el.dispatchEvent(new Event("input"));
   }, n);
 const done = () => click("#content>.primary");
-const scope = (opt) => p.locator("select").first().selectOption(opt);
+const scope = (opt) => p.getByLabel("Spiral covers").selectOption(opt);
 const upload = async (name) =>
   p.setInputFiles("#imageFile", {
     name,
@@ -32,7 +32,7 @@ try {
   await p.goto(process.argv[2] || "http://localhost:5173/");
   await p.waitForSelector(".current");
   assert.equal(await text(".current"), "dream");
-  await click("#version");
+  await p.selectOption("#version", "2");
   await p.waitForSelector("#flow");
   assert.match((await flow()).label, /dream/);
   assert.equal(
@@ -84,7 +84,9 @@ try {
   );
   // The dot stays fixed over the center during resizes and word changes.
   await click("#settings");
-  await p.getByRole("button", { name: "Reading", exact: true }).click();
+  assert(await p.getByLabel("Spiral covers").isVisible());
+  assert(await p.getByLabel("Center word size").isVisible());
+  assert(await p.getByLabel("Background color").isVisible());
   const slider = p.locator("#centerSize");
   const dot = p.locator("#focusDot");
   assert.equal(await slider.inputValue(), "100");
@@ -121,7 +123,9 @@ try {
     assert(Math.abs(r.y + r.height / 2 - c.y - c.height * y) < 1);
   }
   await click("#settings");
-  await p.getByRole("button", { name: "Reading", exact: true }).click();
+  assert(await p.getByLabel("Spiral covers").isVisible());
+  assert(await p.getByLabel("Center word size").isVisible());
+  assert(await p.getByLabel("Background color").isVisible());
   assert.equal(await slider.inputValue(), "200");
   await slider.fill("100");
   await p.getByLabel("Red focus dot").uncheck();
@@ -151,7 +155,7 @@ try {
   );
   await click("#settings");
   await scope("book");
-  await p.locator("select").nth(1).selectOption("slide");
+  await p.getByLabel("Word exit").selectOption("slide");
   await click(".moonChoice");
   await done();
   assert(await p.isVisible("#scene"));
@@ -184,7 +188,7 @@ try {
     "0.62",
   );
   await click("#settings");
-  assert.equal(await p.locator("select").nth(1).inputValue(), "slide");
+  assert.equal(await p.getByLabel("Word exit").inputValue(), "slide");
   await upload("second.jpg");
   await p.waitForFunction(
     () => document.querySelectorAll(".photos .choice").length === 2,
@@ -195,7 +199,7 @@ try {
   await click("form button");
   await p.waitForSelector("dialog", { state: "hidden" });
   assert(await p.isVisible("#wheel"));
-  await click("#version");
+  await p.selectOption("#version", "2");
   await click("#settings");
   assert.equal(await p.locator(".photos .choice").count(), 0);
   await done();
@@ -215,7 +219,7 @@ try {
   console.log(
     "User images, V1 landscape, profiles, deletion, color presets and dimming work.",
   );
-  await click("#version");
+  await p.selectOption("#version", "1");
   await p.waitForSelector(".current");
   assert.equal(await text(".current"), "END");
   for (const width of [320, 375, 390, 430, 475, 480, 680, 780, 940, 1440]) {
